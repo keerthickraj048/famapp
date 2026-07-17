@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Permissions for Friend Discovery -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- ZEGOCloud Call Permissions -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:name=".FamApp"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Famapp">
+
+        <activity
+            android:name=".ui.splash.SplashActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Add Friends Activity -->
+        <activity
+            android:name=".ui.chat.AddFriendsActivity"
+            android:exported="false"
+            android:label="Add Friends"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- My QR Code Activity -->
+        <activity
+            android:name=".ui.chat.MyQrCodeActivity"
+            android:exported="false"
+            android:label="My QR Code" />
+
+        <!-- Scan QR Activity -->
+        <activity
+            android:name=".ui.chat.ScanQrActivity"
+            android:exported="false"
+            android:label="Scan QR" />
+
+        <!-- Login Activity: User login screen -->
+        <activity
+            android:name=".ui.auth.LoginActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Register Activity: User registration screen -->
+        <activity
+            android:name=".ui.auth.RegisterActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Home Activity: Main dashboard after login -->
+        <activity
+            android:name=".ui.home.HomeActivity"
+            android:exported="false" />
+
+        <!-- Family Setup Activity: Create or join family -->
+        <activity
+            android:name=".ui.family.FamilySetupActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Chats Activity: Recent chats home screen -->
+        <activity
+            android:name=".ui.chat.ChatsActivity"
+            android:exported="false" />
+
+        <!-- Family Group Chat Activity: Group chat for family members -->
+        <activity
+            android:name=".ui.chat.FamilyGroupChatActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Family Info Activity: Display family information and members -->
+        <activity
+            android:name=".ui.family.FamilyInfoActivity"
+            android:exported="false" />
+
+        <!-- Family Posts Activity: Display family posts and important messages -->
+        <activity
+            android:name=".ui.family.FamilyPostsActivity"
+            android:exported="false" />
+
+        <!-- Users List Activity: Display family members for private chat -->
+        <activity
+            android:name=".ui.chat.UsersListActivity"
+            android:exported="false" />
+
+        <!-- Private Chat Activity: 1-to-1 chat between users -->
+        <activity
+            android:name=".ui.chat.PrivateChatActivity"
+            android:exported="false"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
+
+        <!-- Full Screen Media Activity -->
+        <activity
+            android:name=".ui.family.FullScreenMediaActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.NoActionBar"
+            android:screenOrientation="portrait" />
+
+        <!-- Video Player Activity -->
+        <activity
+            android:name=".ui.chat.VideoPlayerActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.NoActionBar"
+            android:screenOrientation="sensor" />
+
+        <!-- Email Verification Activity: Email verification screen -->
+        <activity
+            android:name=".ui.auth.EmailVerificationActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- OTP Verification Activity: Phone OTP verification screen -->
+        <activity
+            android:name=".ui.auth.OtpVerificationActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- User Profile Activity -->
+        <activity
+            android:name=".ui.profile.UserProfileActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Famapp"
+            android:screenOrientation="portrait" />
+
+        <!-- Edit Profile Activity -->
+        <activity
+            android:name=".ui.profile.EditProfileActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Famapp"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Family Profile -->
+        <activity
+            android:name=".ui.family.FamilyProfileActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Famapp"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".ui.family.EditFamilyProfileActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Famapp"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.profile.SavedMemoriesActivity"
+            android:exported="false"
+            android:label="Saved Memories"
+            android:theme="@style/Theme.Famapp"
+            android:screenOrientation="portrait" />
+
+        <!-- Firebase Messaging Service for Offline Call Support -->
+        <service
+            android:name=".remote.MyFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <activity
+            android:name=".ui.chat.FamilyGroupCallActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Famapp" />
+
+    </application>
+
+</manifest>

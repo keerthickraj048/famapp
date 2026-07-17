@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- Chat bubble shape -->
+    <path
+        android:fillColor="#6C63FF"
+        android:pathData="M32,4C16.536,4 4,16.536 4,32c0,6.348 2.186,12.204 5.852,16.836L8,60l12.4-4.896C23.06,56.32 27.368,57.2 32,57.2c15.464,0 28,-12.536 28,-28S47.464,4 32,4z"/>
+    <!-- Heart inside chat bubble -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M32,20c-3.6,0 -6.8,1.6 -9.2,4C20.4,26.4 19,29.6 19,33.2c0,6.4 5.2,11.6 11.6,11.6h1.6c0.8,0 1.6,-0.4 2,-1.2l2,-3.6c0.4,-0.8 0.4,-1.6 0,-2.4l-0.4,-0.8c-0.4,-0.8 -0.4,-1.6 0.4,-2l3.6,-2.4c0.4,-0.4 1.2,-0.4 1.6,-0.4l3.2,0.8c0.8,0.2 1.6,-0.2 2,-0.8l1.6,-2.4c0.4,-0.8 0.4,-1.6 -0.4,-2C41.6,24.8 37.2,20 32,20z"/>
+</vector>

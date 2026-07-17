@@ -1,0 +1,592 @@
+package com.myfamily.famapp.ui.family;
+
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.TextUtils;
+import android.text.TextWatcher;
+import android.util.Log;
+import android.view.View;
+import android.view.WindowInsets;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.database.DataSnapshot;
+import com.google.firebase.database.DatabaseError;
+import com.google.firebase.database.DatabaseReference;
+import com.google.firebase.database.FirebaseDatabase;
+import com.google.firebase.database.Query;
+import com.google.firebase.database.ValueEventListener;
+import com.myfamily.famapp.R;
+import com.myfamily.famapp.models.FamilyMemberModel;
+import com.myfamily.famapp.models.FamilyModel;
+import com.myfamily.famapp.models.UserModel;
+import com.myfamily.famapp.ui.auth.LoginActivity;
+import com.myfamily.famapp.ui.chat.ChatsActivity;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Random;
+
+/**
+ * Activity for Family Setup - Create or Join a Family
+ */
+public class FamilySetupActivity extends AppCompatActivity {
+
+    private static final String TAG = "FamilySetupActivity";
+
+    // Firebase
+    private FirebaseAuth firebaseAuth;
+    private DatabaseReference databaseReference;
+    private DatabaseReference familiesReference;
+    private DatabaseReference usersReference;
+
+    // UI Components
+    private TextInputEditText familyNameEditText;
+    private TextInputEditText inviteCodeEditText;
+    private Button createFamilyButton;
+    private Button joinFamilyButton;
+    private ProgressBar progressBar;
+    private TextView infoTextView;
+
+    // Data
+    private FirebaseUser currentUser;
+    private String generatedInviteCode;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_family_setup);
+
+        // Initialize Firebase
+        firebaseAuth = FirebaseAuth.getInstance();
+        databaseReference = FirebaseDatabase.getInstance("https://famapp-aa873-default-rtdb.asia-southeast1.firebasedatabase.app/").getReference();
+        familiesReference = databaseReference.child("families");
+        usersReference = databaseReference.child("users");
+
+        // Get current user
+        currentUser = firebaseAuth.getCurrentUser();
+        if (currentUser == null) {
+            Toast.makeText(this, "Please login first", Toast.LENGTH_SHORT).show();
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
+
+        // Initialize views
+        initializeViews();
+        setupClickListeners();
+        setupWindowInsets();
+        loadCurrentUserProfile();
+    }
+
+    /**
+     * Setup window insets to handle system UI properly
+     */
+    private void setupWindowInsets() {
+        View rootView = findViewById(android.R.id.content);
+        rootView.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                // Handle system window insets (status bar, navigation bar, etc.)
+                return insets;
+            }
+        });
+    }
+
+    /**
+     * Initialize all views from layout
+     */
+    private void initializeViews() {
+        familyNameEditText = findViewById(R.id.familyNameEditText);
+        inviteCodeEditText = findViewById(R.id.inviteCodeEditText);
+        createFamilyButton = findViewById(R.id.createFamilyButton);
+        joinFamilyButton = findViewById(R.id.joinFamilyButton);
+        progressBar = findViewById(R.id.progressBar);
+        infoTextView = findViewById(R.id.infoTextView);
+    }
+
+    /**
+     * Setup click listeners
+     */
+    private void setupClickListeners() {
+        createFamilyButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                attemptCreateFamily();
+            }
+        });
+
+        joinFamilyButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                attemptJoinFamily();
+            }
+        });
+    }
+
+    /**
+     * Load current user profile
+     */
+    private void loadCurrentUserProfile() {
+        Log.d(TAG, "=== LOAD USER PROFILE ===");
+        Log.d(TAG, "Current user: " + (currentUser != null ? currentUser.getUid() : "null"));
+        
+        if (currentUser == null) {
+            Log.w(TAG, "Current user is null, returning");
+            return;
+        }
+
+        Log.d(TAG, "Loading user profile from Firebase...");
+        usersReference.child(currentUser.getUid()).addListenerForSingleValueEvent(new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot dataSnapshot) {
+                Log.d(TAG, "User data received from Firebase");
+                Log.d(TAG, "DataSnapshot exists: " + dataSnapshot.exists());
+                Log.d(TAG, "DataSnapshot value: " + dataSnapshot.getValue());
+                
+                UserModel userModel = dataSnapshot.getValue(UserModel.class);
+                String familyId = null;
+                
+                if (userModel != null) {
+                    familyId = userModel.getFamilyId();
+                    Log.d(TAG, "UserModel parsed successfully");
+                    Log.d(TAG, "User familyId: " + familyId);
+                } else {
+                    Log.w(TAG, "UserModel is null");
+                }
+                
+                if (userModel != null && familyId != null && !familyId.trim().isEmpty()) {
+                    Log.w(TAG, "User already has a family: " + familyId);
+                    Log.w(TAG, "AUTOMATIC NAVIGATION TO CHATS ACTIVITY");
+                    Toast.makeText(FamilySetupActivity.this, "You already have a family", Toast.LENGTH_SHORT).show();
+                    
+                    // Add delay to see what's happening
+                    new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            Log.d(TAG, "Executing delayed navigation to ChatsActivity");
+                            startActivity(new Intent(FamilySetupActivity.this, ChatsActivity.class));
+                            finish();
+                        }
+                    }, 3000); // 3 second delay
+                    
+                    return;
+                }
+                
+                Log.d(TAG, "User does not have a family, staying in FamilySetupActivity");
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError databaseError) {
+                Log.e(TAG, "Failed to load user profile: " + databaseError.getMessage());
+            }
+        });
+    }
+
+    /**
+     * Attempt to create a new family
+     */
+    private void attemptCreateFamily() {
+        String familyName = familyNameEditText.getText().toString().trim();
+
+        // Validate family name
+        if (TextUtils.isEmpty(familyName)) {
+            familyNameEditText.setError("Family name is required");
+            familyNameEditText.requestFocus();
+            return;
+        }
+
+        if (familyName.length() < 3) {
+            familyNameEditText.setError("Family name must be at least 3 characters");
+            familyNameEditText.requestFocus();
+            return;
+        }
+
+        if (currentUser == null) {
+            Toast.makeText(this, "User data not loaded", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        // Show progress
+        showProgress(true);
+
+        // Check if family name already exists
+        Query query = familiesReference.orderByChild("familyName").equalTo(familyName);
+        query.addListenerForSingleValueEvent(new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot dataSnapshot) {
+                if (dataSnapshot.exists()) {
+                    showProgress(false);
+                    familyNameEditText.setError("Family name already exists");
+                    familyNameEditText.requestFocus();
+                } else {
+                    // Family name is unique, proceed with creation
+                    generateUniqueInviteCodeAndCreateFamily(familyName);
+                }
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError databaseError) {
+                Log.e(TAG, "Failed to check family name uniqueness: " + databaseError.getMessage());
+                showProgress(false);
+                Toast.makeText(FamilySetupActivity.this, "Failed to create family", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    /**
+     * Generate unique invite code and create family
+     */
+    private void generateUniqueInviteCodeAndCreateFamily(final String familyName) {
+        // Generate unique family ID and invite code
+        String familyId = "family_" + System.currentTimeMillis();
+        String inviteCode = generateInviteCode();
+
+        Log.d(TAG, "=== GENERATE INVITE CODE ===");
+        Log.d(TAG, "Family Name: " + familyName);
+        Log.d(TAG, "Generated Invite Code: " + inviteCode);
+
+        // Check invite code uniqueness
+        checkInviteCodeUniqueness(inviteCode, familyId, familyName);
+    }
+
+    /**
+     * Check if invite code is unique
+     */
+    private void checkInviteCodeUniqueness(final String inviteCode, final String familyId, final String familyName) {
+        Query query = familiesReference.orderByChild("inviteCode").equalTo(inviteCode);
+        query.addListenerForSingleValueEvent(new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot dataSnapshot) {
+                Log.d(TAG, "Checking invite code uniqueness for: " + inviteCode);
+                Log.d(TAG, "Existing families with this code: " + dataSnapshot.exists());
+                
+                if (dataSnapshot.exists()) {
+                    // Invite code already exists, generate new one
+                    Log.d(TAG, "Invite code exists, generating new one");
+                    String newInviteCode = generateInviteCode();
+                    checkInviteCodeUniqueness(newInviteCode, familyId, familyName);
+                } else {
+                    // Invite code is unique, create family
+                    Log.d(TAG, "Invite code is unique, creating family");
+                    createFamily(familyId, familyName, inviteCode);
+                }
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError databaseError) {
+                Log.e(TAG, "Failed to check invite code uniqueness: " + databaseError.getMessage());
+                showProgress(false);
+                Toast.makeText(FamilySetupActivity.this, "Failed to create family", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    /**
+     * Create family in database
+     */
+    private void createFamily(String familyId, String familyName, String inviteCode) {
+        long currentTime = System.currentTimeMillis();
+        
+        Log.d(TAG, "=== CREATE FAMILY ===");
+        Log.d(TAG, "Family ID: " + familyId);
+        Log.d(TAG, "Family Name: " + familyName);
+        Log.d(TAG, "Invite Code: " + inviteCode);
+        Log.d(TAG, "Created At: " + currentTime);
+
+        // Create family model
+        FamilyModel family = new FamilyModel(familyId, familyName, inviteCode, currentUser.getUid(), currentTime);
+
+        // Save family to database
+        familiesReference.child(familyId).setValue(family)
+                .addOnSuccessListener(aVoid -> {
+                    Log.d(TAG, "Family saved successfully to database");
+                    
+                    // Add creator as family member
+                    addFamilyMember(familyId, familyName, inviteCode, currentTime);
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Failed to save family: " + e.getMessage());
+                    showProgress(false);
+                    Toast.makeText(FamilySetupActivity.this, "Failed to create family", Toast.LENGTH_SHORT).show();
+                });
+    }
+
+    /**
+     * Attempt to join an existing family
+     */
+    private void attemptJoinFamily() {
+        String inviteCode = inviteCodeEditText.getText().toString().trim().toUpperCase();
+        
+        Log.d(TAG, "=== ATTEMPT JOIN FAMILY ===");
+        Log.d(TAG, "Input invite code: '" + inviteCode + "'");
+        Log.d(TAG, "Input invite code length: " + inviteCode.length());
+
+        // Validate invite code
+        if (TextUtils.isEmpty(inviteCode)) {
+            Log.w(TAG, "Invite code is empty");
+            inviteCodeEditText.setError("Invite code is required");
+            inviteCodeEditText.requestFocus();
+            return;
+        }
+
+        if (currentUser == null) {
+            Log.e(TAG, "Current user is null");
+            Toast.makeText(this, "User data not loaded", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        Log.d(TAG, "Current user ID: " + currentUser.getUid());
+
+        // Show progress
+        showProgress(true);
+
+        // Find family by invite code
+        Log.d(TAG, "Searching for family with invite code: " + inviteCode);
+        Query query = familiesReference.orderByChild("inviteCode").equalTo(inviteCode);
+        query.addListenerForSingleValueEvent(new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot dataSnapshot) {
+                showProgress(false);
+                
+                Log.d(TAG, "=== DATABASE RESPONSE ===");
+                Log.d(TAG, "DataSnapshot exists: " + dataSnapshot.exists());
+                Log.d(TAG, "DataSnapshot children count: " + dataSnapshot.getChildrenCount());
+                
+                // Log all families found for debugging
+                for (DataSnapshot child : dataSnapshot.getChildren()) {
+                    Log.d(TAG, "Found family - Key: " + child.getKey());
+                    Log.d(TAG, "Found family - Data: " + child.getValue());
+                    
+                    // Check invite code value
+                    String dbInviteCode = child.child("inviteCode").getValue(String.class);
+                    Log.d(TAG, "DB invite code: '" + dbInviteCode + "'");
+                    Log.d(TAG, "Codes match: " + inviteCode.equals(dbInviteCode));
+                }
+                
+                if (!dataSnapshot.exists()) {
+                    Log.w(TAG, "No family found with invite code: " + inviteCode);
+                    Toast.makeText(FamilySetupActivity.this, "Invalid invite code", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                // Get family data
+                DataSnapshot familySnapshot = dataSnapshot.getChildren().iterator().next();
+                String familyId = familySnapshot.getKey();
+                String familyName = familySnapshot.child("familyName").getValue(String.class);
+
+                Log.d(TAG, "Found family - ID: " + familyId);
+                Log.d(TAG, "Found family - Name: " + familyName);
+
+                // Join family
+                joinFamily(familyId, familyName);
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError databaseError) {
+                Log.e(TAG, "=== DATABASE ERROR ===");
+                Log.e(TAG, "Failed to find family: " + databaseError.getMessage());
+                Log.e(TAG, "Database error code: " + databaseError.getCode());
+                Log.e(TAG, "Database error details: " + databaseError.getDetails());
+                showProgress(false);
+                Toast.makeText(FamilySetupActivity.this, "Failed to find family", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    /**
+     * Join existing family
+     */
+    private void joinFamily(String familyId, String familyName) {
+        long currentTime = System.currentTimeMillis();
+
+        Log.d(TAG, "=== JOIN FAMILY ===");
+        Log.d(TAG, "Joining family: " + familyId);
+        Log.d(TAG, "Family name: " + familyName);
+
+        // Add user as family member
+        FamilyMemberModel familyMember = new FamilyMemberModel(
+                currentUser.getUid(),
+                currentUser.getDisplayName() != null ? currentUser.getDisplayName() : currentUser.getEmail(),
+                currentUser.getEmail(),
+                "parent", // Default role
+                currentTime
+        );
+
+        familiesReference.child(familyId).child("members").child(currentUser.getUid()).setValue(familyMember)
+                .addOnSuccessListener(aVoid -> {
+                    Log.d(TAG, "Added as family member successfully");
+                    
+                    // Update user profile with family ID (not a family creator)
+                    updateUserProfile(familyId, familyName, null, false);
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Failed to add family member: " + e.getMessage());
+                    showProgress(false);
+                    Toast.makeText(FamilySetupActivity.this, "Failed to join family", Toast.LENGTH_SHORT).show();
+                });
+    }
+
+    /**
+     * Update user profile with family ID
+     */
+    private void updateUserProfile(String familyId, String familyName, String inviteCode, boolean isFamilyCreator) {
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("familyId", familyId);
+
+        usersReference.child(currentUser.getUid()).updateChildren(updates)
+                .addOnSuccessListener(aVoid -> {
+                    Log.d(TAG, "User profile updated successfully");
+                    showProgress(false);
+                    
+                    if (isFamilyCreator) {
+                        // Show invite code dialog for family creator
+                        showInviteCodeDialog(familyName, inviteCode);
+                    } else {
+                        // Show success message for family joiner
+                        Toast.makeText(FamilySetupActivity.this, "Family joined successfully!", Toast.LENGTH_SHORT).show();
+                        
+                        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+                            @Override
+                            public void run() {
+                                startActivity(new Intent(FamilySetupActivity.this, ChatsActivity.class));
+                                finish();
+                            }
+                        }, 1500);
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Failed to update user profile: " + e.getMessage());
+                    showProgress(false);
+                    Toast.makeText(FamilySetupActivity.this, 
+                        isFamilyCreator ? "Failed to create family" : "Failed to join family", 
+                        Toast.LENGTH_SHORT).show();
+                });
+    }
+
+    /**
+     * Add family member (for family creator)
+     */
+    private void addFamilyMember(String familyId, String familyName, String inviteCode, long currentTime) {
+        FamilyMemberModel familyMember = new FamilyMemberModel(
+                currentUser.getUid(),
+                currentUser.getDisplayName() != null ? currentUser.getDisplayName() : currentUser.getEmail(),
+                currentUser.getEmail(),
+                "parent", // Creator is parent
+                currentTime
+        );
+
+        familiesReference.child(familyId).child("members").child(currentUser.getUid()).setValue(familyMember)
+                .addOnSuccessListener(aVoid -> {
+                    Log.d(TAG, "Added creator as family member successfully");
+                    
+                    // Update user profile with family ID and show invite code
+                    updateUserProfile(familyId, familyName, inviteCode, true);
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Failed to add family member: " + e.getMessage());
+                    showProgress(false);
+                    Toast.makeText(FamilySetupActivity.this, "Failed to create family", Toast.LENGTH_SHORT).show();
+                });
+    }
+
+    /**
+     * Generate unique invite code
+     */
+    private String generateInviteCode() {
+        Random random = new Random();
+        StringBuilder code = new StringBuilder("FAM");
+        
+        // Add 4 random characters (digits and uppercase letters)
+        for (int i = 0; i < 4; i++) {
+            int type = random.nextInt(2);
+            if (type == 0) {
+                // Add digit
+                code.append(random.nextInt(10));
+            } else {
+                // Add uppercase letter
+                code.append((char) ('A' + random.nextInt(26)));
+            }
+        }
+        
+        String generatedCode = code.toString();
+        Log.d(TAG, "Generated invite code: " + generatedCode);
+        return generatedCode;
+    }
+
+    /**
+     * Show invite code dialog to user
+     */
+    private void showInviteCodeDialog(String familyName, String inviteCode) {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Family Created Successfully! 🎉");
+        
+        // Create dialog content
+        String message = "Your family '" + familyName + "' has been created!\n\n" +
+                       "Share this invite code with family members:\n\n" +
+                       "📱 " + inviteCode + " 📱\n\n" +
+                       "They can join using this code in the app.";
+        
+        builder.setMessage(message);
+        builder.setCancelable(false);
+        
+        // Add copy button
+        builder.setPositiveButton("Copy Code", (dialog, which) -> {
+            copyInviteCodeToClipboard(inviteCode);
+        });
+        
+        // Add OK button
+        builder.setNegativeButton("OK", (dialog, which) -> {
+            dialog.dismiss();
+            // Navigate to chats after showing invite code
+            startActivity(new Intent(FamilySetupActivity.this, ChatsActivity.class));
+            finish();
+        });
+        
+        // Create and show dialog
+        AlertDialog dialog = builder.create();
+        dialog.show();
+        
+        // Make sure positive button is visible
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(getResources().getColor(R.color.primary));
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(getResources().getColor(R.color.primary));
+    }
+    
+    /**
+     * Copy invite code to clipboard
+     */
+    private void copyInviteCodeToClipboard(String inviteCode) {
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        ClipData clip = ClipData.newPlainText("Family Invite Code", inviteCode);
+        clipboard.setPrimaryClip(clip);
+        Toast.makeText(this, "Invite code copied to clipboard!", Toast.LENGTH_SHORT).show();
+    }
+
+    /**
+     * Show/hide progress indicator
+     */
+    private void showProgress(boolean show) {
+        progressBar.setVisibility(show ? View.VISIBLE : View.GONE);
+        createFamilyButton.setEnabled(!show);
+        joinFamilyButton.setEnabled(!show);
+        familyNameEditText.setEnabled(!show);
+        inviteCodeEditText.setEnabled(!show);
+    }
+}
